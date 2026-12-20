@@ -15,9 +15,6 @@ body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,
 .tag{color:var(--sub);font-size:12px;margin:2px 0 22px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px}
 .label{font-size:11px;letter-spacing:.12em;color:var(--sub);text-transform:uppercase;margin-bottom:10px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
-.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;color:#555}
-.chip.on{background:#222;color:#fff;border-color:#222}
 input[type=url]{width:100%;border:1px solid var(--line);border-radius:14px;padding:13px 14px;font-size:16px;outline:none;background:#fcfcfc}
 input[type=url]:focus{border-color:#ccc;background:#fff}
 .btn{display:block;width:100%;border:0;border-radius:999px;background:#222;color:#fff;padding:15px;font-size:15px;cursor:pointer;margin-top:14px}
@@ -63,7 +60,6 @@ textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:12px
 
 <div class="card">
 <div class="label">要检测的网站</div>
-<div class="chips" id="presets"></div>
 <input type="url" id="url" placeholder="粘贴网址，例如 example.com" autocomplete="off" autocapitalize="off" spellcheck="false">
 <button class="btn" id="run">开始检测</button>
 <div class="progress" id="prog"><i></i></div>
@@ -88,35 +84,22 @@ textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:12px
 <button class="btn ghost" id="dl">下载报告</button>
 </div>
 <div style="height:16px"></div>
-<div class="note">说明：浏览器不允许一个网站查看另一个网站内部的程序，所以这里测的是「这台设备 + 目标网站连不连得上、缺什么功能」。报告只包含设备与检测结果，不含聊天内容、字卡或账号密码。私屿 / 葙载 / 葙葙小屋 / 自用站另有专项检测。</div>
+<div class="note">说明：浏览器不允许一个网站查看另一个网站内部的程序，所以这里测的是「这台设备 + 目标网站连不连得上、缺什么功能」。报告只包含设备与检测结果，不含聊天内容、字卡或账号密码。</div>
 </div>
 <div id="toast"></div>
 
 <script>
 "use strict";
-var PRESETS=[
-{name:"私屿",url:"https://xiang11ses-bot.github.io/siyu/",key:"siyu"},
-{name:"葙载",url:"https://sunensheng23-coder.github.io/L-desktop-pet/",key:"xiangzai"},
-{name:"葙葙小屋",url:"https://xiang11ses-bot.github.io/family-chat/",key:"family"},
-{name:"自用站",url:"https://xiang11ses-bot.github.io/L-desktop-pet/",key:"single"}
-];
 var PROBLEMS=["打不开 / 白屏","一直加载","网易云放不了","键盘挡住输入框","气泡变形 / 错位","加不到桌面","通知收不到","录音 / 语音用不了","登录不上","卡顿","其他"];
-var state={target:"",preset:null,groups:[],mini:[],issues:0,warns:0,done:false,time:""};
+var state={target:"",special:false,groups:[],mini:[],issues:0,warns:0,done:false,time:""};
 
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},2200)}
 function normUrl(u){u=(u||"").trim();if(!u)return"";if(!/^https?:\/\//i.test(u))u="https://"+u;try{return new URL(u).href}catch(e){return""}}
-function presetOf(url){for(var i=0;i<PRESETS.length;i++)if(url.indexOf(PRESETS[i].url)===0)return PRESETS[i];return null}
+function specialOf(url){try{var path=new URL(url).pathname;return /(?:^|\/)(?:siyu|L-desktop-pet|family-chat)(?:\/|$)/.test(path)}catch(e){return false}}
 
-/* ---------- presets & problems ---------- */
-PRESETS.forEach(function(p){
-var b=document.createElement("button");b.className="chip";b.textContent=p.name;
-b.onclick=function(){$("url").value=p.url;state.preset=p;markChips()};
-b.dataset.url=p.url;$("presets").appendChild(b);
-});
-function markChips(){Array.prototype.forEach.call($("presets").children,function(c){c.classList.toggle("on",c.dataset.url===$("url").value.trim())})}
-$("url").addEventListener("input",function(){state.preset=presetOf(normUrl($("url").value));markChips()});
+/* ---------- problems ---------- */
 PROBLEMS.forEach(function(p){
 var l=document.createElement("label");l.innerHTML='<input type="checkbox" value="'+esc(p)+'">'+esc(p);
 $("probs").appendChild(l);
@@ -177,7 +160,7 @@ async function run(){
 var url=normUrl($("url").value);
 if(!url){toast("先填网址哦");$("url").focus();return}
 $("url").value=url;
-state={target:url,preset:presetOf(url),groups:[],mini:[],issues:0,warns:0,done:false,time:new Date().toLocaleString("zh-CN",{hour12:false})};
+state={target:url,special:specialOf(url),groups:[],mini:[],issues:0,warns:0,done:false,time:new Date().toLocaleString("zh-CN",{hour12:false})};
 var btn=$("run");btn.disabled=true;btn.textContent="检测中…";
 var prog=$("prog");prog.style.display="block";var bar=prog.firstElementChild;
 var step=0,total=6;function adv(){step++;bar.style.width=Math.round(step/total*100)+"%"}
@@ -277,10 +260,10 @@ g=addGroup("浏览器新语法");
 ].forEach(function(s){var ok=syntaxOk(s[1]);row(g,s[0],yn(ok),ok?"ok":"bad")});
 adv();
 
-/* special */
-if(state.preset){
-g=addGroup("专项检测 · "+state.preset.name);
-var base=state.preset.url;
+/* special: entered URL path keyword only */
+if(state.special){
+g=addGroup("专项检测");
+var base=/\/$/.test(url)?url:(/\/[^/]*\.[^/]*$/.test(url)?url.replace(/[^/]*$/,""):url+"/");
 var sw=await timeoutFetch(base+"sw.js?__check="+Date.now(),{mode:"cors"},8000);
 if(sw.ok&&sw.status<400){
 try{var txt=await sw.res.clone().text();
@@ -288,17 +271,7 @@ var vm=txt.match(/VERSION\s*=\s*['"]([^'"]+)['"]/)||txt.match(/v(\d+)/);
 row(g,"网站版本（sw）",vm?vm[1]:"读不到版本号","ok");
 }catch(e){row(g,"网站版本（sw）","读取失败","warn")}
 }else row(g,"网站版本（sw）","连不上更新文件（"+(sw.err||sw.status)+"）","bad");
-if(state.preset.key==="siyu"){
-var sb=await timeoutFetch("https://jkkeldipgggwvkzritdk.supabase.co/auth/v1/health",{mode:"cors"},8000);
-row(g,"登录后端",sb.ok&&sb.status<500?"正常（"+sb.ms+" ms）":"异常（"+(sb.err||sb.status)+"）",
-sb.ok&&sb.status<500?"ok":"bad");
-var apis=[["网易云接口 1","https://zm.wwoyun.cn/search?keywords=test"],
-["网易云接口 2","https://wyyapi.9ll.uk/search?keywords=test"]];
-for(var i=0;i<apis.length;i++){
-var r=await timeoutFetch(apis[i][1],{mode:"no-cors"},8000);
-row(g,apis[i][0],r.ok?"能连通（"+r.ms+" ms）":"连不上（"+r.err+"）",r.ok?"ok":"warn");
-}
-}
+row(g,"安装信息 manifest",manInfo,manOk?"ok":"warn");
 }
 adv();
 
