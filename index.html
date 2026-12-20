@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>岛屿检修站 · 网站自检</title>
+<meta name="description" content="岛屿检修站：检测这台设备打开网站时的适配情况，一键生成报告发给站长。">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#fafafa;--card:#fff;--ink:#222;--sub:#9a9a9a;--line:#eee;--ok:#3d9970;--warn:#d99a2b;--bad:#d9534f;--chip:#f3f3f3}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.wrap{max-width:560px;margin:0 auto;padding:28px 18px 48px}
+.logo{font-size:26px;font-weight:700;letter-spacing:-.5px}
+.logo i{font-style:normal;color:#bbb}
+.tag{color:var(--sub);font-size:12px;margin:2px 0 22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px}
+.label{font-size:11px;letter-spacing:.12em;color:var(--sub);text-transform:uppercase;margin-bottom:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--chip);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;color:#555}
+.chip.on{background:#222;color:#fff;border-color:#222}
+input[type=url]{width:100%;border:1px solid var(--line);border-radius:14px;padding:13px 14px;font-size:16px;outline:none;background:#fcfcfc}
+input[type=url]:focus{border-color:#ccc;background:#fff}
+.btn{display:block;width:100%;border:0;border-radius:999px;background:#222;color:#fff;padding:15px;font-size:15px;cursor:pointer;margin-top:14px}
+.btn:disabled{opacity:.45}
+.btn.ghost{background:#fff;color:#222;border:1px solid var(--line)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2.btn{margin-top:0}
+#summary{display:none}
+.verdict{font-size:19px;font-weight:600;margin:2px 0 4px}
+.verdict-sub{color:var(--sub);font-size:13px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mini{border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:#fcfcfc}
+.mini.k{font-size:11px;color:var(--sub);letter-spacing:.08em}
+.mini.v{font-size:15px;font-weight:600;margin-top:2px;word-break:break-all}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.bad{background:var(--bad)}.dot.idle{background:#ddd}
+details{border-top:1px solid var(--line)}
+details:first-of-type{border-top:0}
+summary{cursor:pointer;padding:12px 2px;font-size:13px;font-weight:600;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";float:right;color:#bbb;font-weight:400}
+details[open] summary:after{content:"–"}
+.kv{display:flex;justify-content:space-between;gap:16px;padding:7px 2px;border-top:1px solid #f5f5f5;font-size:13px}
+.kv.k{color:var(--sub);flex:none}
+.kv.v{text-align:right;word-break:break-all}
+.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}
+.probs{display:flex;flex-wrap:wrap;gap:8px}
+.probs label{border:1px solid var(--line);background:#fcfcfc;border-radius:999px;padding:7px 13px;font-size:13px;cursor:pointer;color:#555}
+.probs input{display:none}
+.probs label:has(input:checked){background:#222;color:#fff;border-color:#222}
+textarea{width:100%;border:1px solid var(--line);border-radius:14px;padding:12px;font-size:16px;min-height:72px;resize:vertical;outline:none;background:#fcfcfc;font-family:inherit;margin-top:12px}
+.note{color:#b5b5b5;font-size:12px;line-height:1.7;padding:0 4px}
+#toast{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);background:#222;color:#fff;padding:10px 20px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:9;white-space:nowrap}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.progress{height:3px;background:#eee;border-radius:99px;overflow:hidden;margin-top:14px;display:none}
+.progress i{display:block;height:100%;width:0;background:#222;transition:width.3s}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="logo">岛屿检修站<i>.</i></div>
+<div class="tag">island-fix · 网站打不开 / 不适配？测一下，把报告发给站长。</div>
+
+<div class="card">
+<div class="label">要检测的网站</div>
+<div class="chips" id="presets"></div>
+<input type="url" id="url" placeholder="粘贴网址，例如 example.com" autocomplete="off" autocapitalize="off" spellcheck="false">
+<button class="btn" id="run">开始检测</button>
+<div class="progress" id="prog"><i></i></div>
+</div>
+
+<div class="card" id="summary">
+<div class="verdict" id="verdict"></div>
+<div class="verdict-sub" id="verdictSub"></div>
+<div class="grid" id="minis"></div>
+<div style="height:14px"></div>
+<div id="details"></div>
+</div>
+
+<div class="card">
+<div class="label">我遇到的问题（可多选）</div>
+<div class="probs" id="probs"></div>
+<textarea id="desc" placeholder="再补一句：具体卡在哪一步？（可不填）"></textarea>
+</div>
+
+<div class="row2">
+<button class="btn" id="copy">复制报告</button>
+<button class="btn ghost" id="dl">下载报告</button>
+</div>
+<div style="height:16px"></div>
+<div class="note">说明：浏览器不允许一个网站查看另一个网站内部的程序，所以这里测的是「这台设备 + 目标网站连不连得上、缺什么功能」。报告只包含设备与检测结果，不含聊天内容、字卡或账号密码。私屿 / 葙载 / 葙葙小屋 / 自用站另有专项检测。</div>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+var PRESETS=[
+{name:"私屿",url:"https://xiang11ses-bot.github.io/siyu/",key:"siyu"},
+{name:"葙载",url:"https://sunensheng23-coder.github.io/L-desktop-pet/",key:"xiangzai"},
+{name:"葙葙小屋",url:"https://xiang11ses-bot.github.io/family-chat/",key:"family"},
+{name:"自用站",url:"https://xiang11ses-bot.github.io/L-desktop-pet/",key:"single"}
+];
+var PROBLEMS=["打不开 / 白屏","一直加载","网易云放不了","键盘挡住输入框","气泡变形 / 错位","加不到桌面","通知收不到","录音 / 语音用不了","登录不上","卡顿","其他"];
+var state={target:"",preset:null,groups:[],mini:[],issues:0,warns:0,done:false,time:""};
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function toast(t){var e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(function(){e.classList.remove("show")},2200)}
+function normUrl(u){u=(u||"").trim();if(!u)return"";if(!/^https?:\/\//i.test(u))u="https://"+u;try{return new URL(u).href}catch(e){return""}}
+function presetOf(url){for(var i=0;i<PRESETS.length;i++)if(url.indexOf(PRESETS[i].url)===0)return PRESETS[i];return null}
+
+/* ---------- presets & problems ---------- */
+PRESETS.forEach(function(p){
+var b=document.createElement("button");b.className="chip";b.textContent=p.name;
+b.onclick=function(){$("url").value=p.url;state.preset=p;markChips()};
+b.dataset.url=p.url;$("presets").appendChild(b);
+});
+function markChips(){Array.prototype.forEach.call($("presets").children,function(c){c.classList.toggle("on",c.dataset.url===$("url").value.trim())})}
+$("url").addEventListener("input",function(){state.preset=presetOf(normUrl($("url").value));markChips()});
+PROBLEMS.forEach(function(p){
+var l=document.createElement("label");l.innerHTML='<input type="checkbox" value="'+esc(p)+'">'+esc(p);
+$("probs").appendChild(l);
+});
+
+/* ---------- helpers ---------- */
+function timeoutFetch(url,opts,ms){
+return new Promise(function(resolve){
+var done=false,t0=performance.now();
+var ctrl=("AbortController" in window)?new AbortController():null;
+var timer=setTimeout(function(){if(ctrl)try{ctrl.abort()}catch(e){}finish({ok:false,err:"超时",ms:ms})},ms||8000);
+function finish(r){if(done)return;done=true;clearTimeout(timer);r.ms=Math.round(performance.now()-t0);resolve(r)}
+opts=opts||{};if(ctrl)opts.signal=ctrl.signal;opts.cache="no-store";
+try{
+fetch(url,opts).then(function(res){
+finish({ok:true,status:res.status,type:res.type,res:res});
+}).catch(function(e){finish({ok:false,err:(e&&e.name)||"失败"})});
+}catch(e){finish({ok:false,err:"不支持"})}
+});
+}
+function addGroup(title){var g={title:title,rows:[]};state.groups.push(g);return g}
+function row(g,k,v,cls){g.rows.push({k:k,v:String(v),cls:cls||""});if(cls==="bad")state.issues++;if(cls==="warn")state.warns++}
+function yn(b){return b?"支持":"不支持"}
+function fmtBytes(n){if(!n&&n!==0)return"未知";if(n>1073741824)return(n/1073741824).toFixed(1)+" GB";if(n>1048576)return Math.round(n/1048576)+" MB";return Math.round(n/1024)+" KB"}
+
+function parseUA(){
+var ua=navigator.userAgent,o={os:"未知",browser:"未知",engine:"未知",model:""};
+var m;
+if(/iPhone|iPad|iPod/.test(ua)){m=ua.match(/OS (\d+[_\d]*)/);o.os="iOS "+(m?m[1].replace(/_/g,"."):"");o.model=/iPad/.test(ua)?"iPad":"iPhone"}
+else if(/Android/.test(ua)){m=ua.match(/Android ([\d.]+)/);o.os="Android "+(m?m[1]:"");m=ua.match(/Android[^;]*;\s*([^;)]+)/);if(m)o.model=m[1].replace(/\s*Build\/.*$/,"").trim()}
+else if(/Mac OS X/.test(ua))o.os="macOS";
+else if(/Windows/.test(ua))o.os="Windows";
+else if(/Linux/.test(ua))o.os="Linux";
+if(/MicroMessenger/.test(ua))o.browser="微信内置浏览器";
+else if(/QQ\//.test(ua)||/QQBrowser/.test(ua))o.browser="QQ 浏览器";
+else if(/EdgA?\//.test(ua))o.browser="Edge "+(ua.match(/EdgA?\/([\d.]+)/)||[])[1];
+else if(/SamsungBrowser/.test(ua))o.browser="三星浏览器 "+(ua.match(/SamsungBrowser\/([\d.]+)/)||[])[1];
+else if(/CriOS/.test(ua))o.browser="Chrome (iOS) "+(ua.match(/CriOS\/([\d.]+)/)||[])[1];
+else if(/Chrome\//.test(ua))o.browser="Chrome "+(ua.match(/Chrome\/([\d.]+)/)||[])[1];
+else if(/FxiOS|Firefox/.test(ua))o.browser="Firefox";
+else if(/Safari\//.test(ua))o.browser="Safari "+((ua.match(/Version\/([\d.]+)/)||[])[1]||"");
+m=ua.match(/AppleWebKit\/([\d.]+)/);if(m)o.engine="WebKit "+m[1];
+return o;
+}
+function measureFps(){
+return new Promise(function(resolve){
+var frames=0,t0=performance.now();
+function tick(){frames++;if(performance.now()-t0<600)requestAnimationFrame(tick);
+else resolve(Math.round(frames*1000/(performance.now()-t0)))}
+requestAnimationFrame(tick);
+setTimeout(function(){resolve(frames?Math.round(frames*1000/Math.max(1,performance.now()-t0)):0)},1500);
+});
+}
+function syntaxOk(code){try{new Function(code);return true}catch(e){return false}}
+
+/* ---------- main check ---------- */
+async function run(){
+var url=normUrl($("url").value);
+if(!url){toast("先填网址哦");$("url").focus();return}
+$("url").value=url;
+state={target:url,preset:presetOf(url),groups:[],mini:[],issues:0,warns:0,done:false,time:new Date().toLocaleString("zh-CN",{hour12:false})};
+var btn=$("run");btn.disabled=true;btn.textContent="检测中…";
+var prog=$("prog");prog.style.display="block";var bar=prog.firstElementChild;
+var step=0,total=6;function adv(){step++;bar.style.width=Math.round(step/total*100)+"%"}
+
+/* device */
+var g=addGroup("设备与浏览器"),ua=parseUA(),model=ua.model;
+if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues){
+try{var hi=await navigator.userAgentData.getHighEntropyValues(["model","platformVersion","platform"]);
+if(hi.model)model=hi.model;
+if(hi.platform)row(g,"平台",hi.platform+(hi.platformVersion?" "+hi.platformVersion:""));
+}catch(e){}
+}
+row(g,"设备型号",model||"浏览器未提供",model?"":"warn");
+row(g,"系统",ua.os);row(g,"浏览器",ua.browser);row(g,"内核",ua.engine);
+row(g,"屏幕",screen.width+"×"+screen.height+" @"+(window.devicePixelRatio||1)+"x");
+row(g,"窗口",innerWidth+"×"+innerHeight);
+var standalone=matchMedia("(display-mode: standalone)").matches||matchMedia("(display-mode: fullscreen)").matches||navigator.standalone===true;
+row(g,"打开方式",standalone?"桌面图标（全屏）":"浏览器里打开",standalone?"ok":"");
+row(g,"触屏",("ontouchstart" in window||navigator.maxTouchPoints>0)?"是":"否");
+row(g,"语言",navigator.language||"未知");
+row(g,"CPU 线程",navigator.hardwareConcurrency||"未知");
+if(navigator.deviceMemory)row(g,"内存约",navigator.deviceMemory+" GB");
+var fps=await measureFps();
+row(g,"帧率约",fps+" fps",fps>=50?"ok":fps>=30?"warn":"bad");
+adv();
+
+/* network */
+g=addGroup("网络");
+row(g,"在线",navigator.onLine?"是":"否",navigator.onLine?"ok":"bad");
+var conn=navigator.connection;
+if(conn){row(g,"网络类型",(conn.effectiveType||"未知")+(conn.type?" / "+conn.type:""));
+if(conn.downlink)row(g,"下行约",conn.downlink+" Mbps");
+if(conn.rtt!=null)row(g,"延迟约",conn.rtt+" ms");}
+adv();
+
+/* target */
+g=addGroup("目标网站");
+row(g,"网址",url);
+row(g,"HTTPS",url.indexOf("https://")===0?"是":"否",url.indexOf("https://")===0?"ok":"bad");
+var t1=await timeoutFetch(url+(url.indexOf("?")>-1?"&":"?")+"__check="+Date.now(),{mode:"no-cors"},10000);
+row(g,"能否连通",t1.ok?"能（"+t1.ms+" ms）":"连不上（"+t1.err+"）",t1.ok?(t1.ms>3000?"warn":"ok"):"bad");
+var t2=await timeoutFetch(url,{mode:"cors"},8000);
+row(g,"跨域读取",t2.ok?"可以（状态 "+t2.status+"）":"被浏览器拦下（多数网站正常）",t2.ok?"ok":"");
+var origin=new URL(url).origin;
+var man=await timeoutFetch(new URL("manifest.json",url).href,{mode:"cors"},6000);
+var manOk=false,manInfo="没找到";
+if(man.ok&&man.status<400){try{var mj=await man.res.clone().json();manOk=true;
+manInfo=(mj.name||mj.short_name||"有")+" · 图标 "+((mj.icons||[]).length)+" 个 · "+(mj.display||"未设全屏");
+if(!(mj.icons||[]).length)manInfo+="（图标为空，加桌面可能失败）";
+}catch(e){manInfo="有文件但读不懂"}}
+row(g,"安装信息 manifest",manInfo,manOk?"ok":"warn");
+var fav=await timeoutFetch(origin+"/favicon.ico",{mode:"no-cors"},6000);
+row(g,"网站图标",fav.ok?"能加载":"加载不到",fav.ok?"ok":"warn");
+adv();
+
+/* capabilities */
+g=addGroup("功能适配");
+var ls=false;try{localStorage.setItem("__check","1");localStorage.removeItem("__check");ls=true}catch(e){}
+row(g,"本地存储 localStorage",yn(ls),ls?"ok":"bad");
+row(g,"数据库 IndexedDB",yn("indexedDB" in window),"indexedDB" in window?"ok":"bad");
+if(navigator.storage&&navigator.storage.estimate){
+try{var est=await navigator.storage.estimate();
+row(g,"存储空间","已用 "+fmtBytes(est.usage)+" / 共 "+fmtBytes(est.quota),
+est.quota&&est.usage/est.quota>0.9?"warn":"ok");
+}catch(e){}
+}
+var caps=[
+["离线缓存 Service Worker","serviceWorker" in navigator],
+["系统通知 Notification","Notification" in window],
+["推送 Push","PushManager" in window],
+["录音 MediaRecorder","MediaRecorder" in window],
+["麦克风接口",!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)],
+["一键复制",!!(navigator.clipboard&&navigator.clipboard.writeText)],
+["系统分享",!!navigator.share],
+["震动",!!navigator.vibrate],
+["键盘高度检测 visualViewport","visualViewport" in window],
+["毛玻璃 backdrop-filter",!!(window.CSS&&CSS.supports&&CSS.supports("backdrop-filter","blur(2px)"))],
+["全屏高度 dvh",!!(window.CSS&&CSS.supports&&CSS.supports("height","100dvh"))],
+["安全区 safe-area",!!(window.CSS&&CSS.supports&&CSS.supports("padding","env(safe-area-inset-top)"))],
+["安装到桌面接口","BeforeInstallPromptEvent" in window||standalone]
+];
+caps.forEach(function(c){row(g,c[0],yn(c[1]),c[1]?"ok":"warn")});
+if("Notification" in window)row(g,"通知权限",Notification.permission==="granted"?"已允许":Notification.permission==="denied"?"已拒绝":"未询问",
+Notification.permission==="denied"?"warn":"ok");
+adv();
+
+/* JS syntax */
+g=addGroup("浏览器新语法");
+[["箭头函数 / let / const","const f=()=>{let a=1};"],
+["async / await","async function f(){await 1}"],
+["展开语法...","const a=[...[1]];"],
+["可选链?.","const a={};a?.b;"],
+["空值合并??","const a=null??1;"],
+["for...of 与解构","for(const [k] of [[1]])void k;"],
+["Promise","void Promise.resolve();"],
+["模板字符串","void `x${1}`;"]
+].forEach(function(s){var ok=syntaxOk(s[1]);row(g,s[0],yn(ok),ok?"ok":"bad")});
+adv();
+
+/* special */
+if(state.preset){
+g=addGroup("专项检测 · "+state.preset.name);
+var base=state.preset.url;
+var sw=await timeoutFetch(base+"sw.js?__check="+Date.now(),{mode:"cors"},8000);
+if(sw.ok&&sw.status<400){
+try{var txt=await sw.res.clone().text();
+var vm=txt.match(/VERSION\s*=\s*['"]([^'"]+)['"]/)||txt.match(/v(\d+)/);
+row(g,"网站版本（sw）",vm?vm[1]:"读不到版本号","ok");
+}catch(e){row(g,"网站版本（sw）","读取失败","warn")}
+}else row(g,"网站版本（sw）","连不上更新文件（"+(sw.err||sw.status)+"）","bad");
+if(state.preset.key==="siyu"){
+var sb=await timeoutFetch("https://jkkeldipgggwvkzritdk.supabase.co/auth/v1/health",{mode:"cors"},8000);
+row(g,"登录后端",sb.ok&&sb.status<500?"正常（"+sb.ms+" ms）":"异常（"+(sb.err||sb.status)+"）",
+sb.ok&&sb.status<500?"ok":"bad");
+var apis=[["网易云接口 1","https://zm.wwoyun.cn/search?keywords=test"],
+["网易云接口 2","https://wyyapi.9ll.uk/search?keywords=test"]];
+for(var i=0;i<apis.length;i++){
+var r=await timeoutFetch(apis[i][1],{mode:"no-cors"},8000);
+row(g,apis[i][0],r.ok?"能连通（"+r.ms+" ms）":"连不上（"+r.err+"）",r.ok?"ok":"warn");
+}
+}
+}
+adv();
+
+state.mini=[
+{k:"网络",v:t1.ok?"正常 "+t1.ms+"ms":"连不上",cls:t1.ok?"ok":"bad"},
+{k:"浏览器",v:ua.browser,cls:"ok"},
+{k:"设备",v:(model||ua.os)+" · "+fps+" 帧",cls:fps>=30?"ok":"warn"},
+{k:"功能缺失",v:state.issues+" 项严重 / "+state.warns+" 项提醒",cls:state.issues?"bad":state.warns?"warn":"ok"}
+];
+state.done=true;
+render();
+btn.disabled=false;btn.textContent="重新检测";
+setTimeout(function(){prog.style.display="none";bar.style.width="0"},400);
+$("summary").scrollIntoView({behavior:"smooth",block:"start"});
+}
+
+function render(){
+$("summary").style.display="block";
+var bad=state.issues>0;
+$("verdict").textContent=bad?"发现 "+state.issues+" 个明显问题":state.warns?"基本正常，有 "+state.warns+" 个小提醒":"没发现明显问题";
+$("verdictSub").textContent=state.time+" · "+state.target+(bad?"，把报告发给站长吧。":"。如果还是打不开，把报告发给站长，并说明卡在哪一步。");
+$("minis").innerHTML=state.mini.map(function(m){
+return '<div class="mini"><div class="k"><span class="dot '+m.cls+'"></span>'+esc(m.k)+'</div><div class="v">'+esc(m.v)+"</div></div>";
+}).join("");
+$("details").innerHTML=state.groups.map(function(g,i){
+return "<details"+(i===0?" open":"")+"><summary>"+esc(g.title)+"</summary>"+
+g.rows.map(function(r){return '<div class="kv"><span class="k">'+esc(r.k)+'</span><span class="v '+r.cls+'">'+esc(r.v)+"</span></div>"}).join("")+
+"</details>";
+}).join("");
+}
+
+function buildReport(){
+var probs=Array.prototype.filter.call($("probs").querySelectorAll("input:checked"),function(c){return c.value});
+var lines=[];
+lines.push("【岛屿检修站检测报告】"+(state.time||new Date().toLocaleString("zh-CN",{hour12:false})));
+lines.push("目标网站："+(state.target||normUrl($("url").value)||"未填写"));
+if(probs.length)lines.push("遇到的问题："+probs.join("、"));
+var d=$("desc").value.trim();if(d)lines.push("补充说明："+d);
+if(!state.done){lines.push("（尚未运行检测，以下只有设备信息）");
+var ua=parseUA();lines.push("设备："+(ua.model||"未知")+" / "+ua.os+" / "+ua.browser);
+lines.push("UA："+navigator.userAgent);return lines.join("\n")}
+lines.push("结论："+$("verdict").textContent);
+state.groups.forEach(function(g){
+lines.push("");lines.push("— "+g.title+" —");
+g.rows.forEach(function(r){lines.push(r.k+"："+r.v+(r.cls==="bad"?" ← 异常":r.cls==="warn"?" ← 提醒":""))});
+});
+lines.push("");lines.push("UA："+navigator.userAgent);
+return lines.join("\n");
+}
+$("run").onclick=run;
+$("copy").onclick=async function(){
+var txt=buildReport();
+try{await navigator.clipboard.writeText(txt);toast("报告已复制，发给站长吧")}
+catch(e){
+var ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);
+ta.select();try{document.execCommand("copy");toast("报告已复制")}catch(e2){toast("复制失败，用下载报告吧")}
+ta.remove();
+}
+};
+$("dl").onclick=function(){
+var blob=new Blob([buildReport()],{type:"text/plain;charset=utf-8"});
+var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+a.download="岛屿检修站-检测报告.txt";a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},2000);
+toast("报告已下载");
+};
+</script>
+</body>
+</html>
